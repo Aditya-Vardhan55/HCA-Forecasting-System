@@ -35,7 +35,7 @@ class RestockRecommendation(BaseModel):
     machine_name:                   str
     category:                       str
     brand:                          str
-    current_stock:                  str
+    current_stock:                  int
     predicted_demand_next_month:    float
     restock_qty:                    int
     priority:                       str

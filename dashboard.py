@@ -34,9 +34,9 @@ restock = fetch_restock()
 
 col1, col2, col3, col4 = st.columns(4)
 
-col1.metrics("Total Machines", inventory["total_machines"])
-col2.metrics("Total Units Sold", inventory["total_units_sold"])
-col3.metrics("Total Revenue", f"₹{inventory['total_revenue']:,.0f}")
-col4.metrics("Urgent Restocks", restock["urgent_count"], delta=None)
+col1.metric("Total Machines", inventory["total_machines"])
+col2.metric("Total Units Sold", inventory["total_units_sold"])
+col3.metric("Total Revenue", f"₹{inventory['total_revenue']:,.0f}")
+col4.metric("Urgent Restocks", restock["urgent_count"], delta=None)
 
 st.divider()
