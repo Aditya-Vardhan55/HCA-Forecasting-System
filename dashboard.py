@@ -97,3 +97,53 @@ with col2:
     st.plotly_chart(fig2, use_container_width=True)
 
 st.divider()
+
+# ─── Demand Forecast ─────────────────────────
+
+st.subheader("📈 Demand Forecast")
+
+machine_options = {m["name"]: m["machine_id"] for m in machines}
+selected_name   = st.selectbox("Select a machine", list(machine_options.keys()))
+selected_id     = machine_options[selected_name]
+months_ahead    = st.slider("Forecast horizon (months)", min_value=1, max_value=12, value=3)
+
+forecast_data = fetch_forecast(selected_id, months_ahead)
+
+if forecast_data and forecast_data["forecast"]:
+    import plotly.graph_objects as go
+    
+    months  = [f["month"]          for f in forecast_data["forecast"]]
+    pred    = [f["predicted_units"] for f in forecast_data["forecast"]]
+    lower   = [f["lower"]           for f in forecast_data["forecast"]]
+    upper   = [f["upper"]           for f in forecast_data["forecast"]]
+    
+    fig = go.Figure()
+    
+    fig.add_trace(go.Scatter(
+        x=months + months[::-1],
+        y=upper + lower[::-1],
+        fill="toself",
+        fillcolor="rgba(46, 117, 182, 0.15)",
+        line=dict(color="rgba(255,255,255,0)"),
+        name="Confidence Interval"
+    ))
+    
+    fig.add_trace(go.Scatter(
+        x=months, y=pred,
+        mode="lines+markers",
+        name="Predicted Units",
+        line=dict(color="#2E75B6", width=3),
+        marker=dict(size=8)
+    ))
+    
+    fig.update_layout(
+        title=f"Forecast - {selected_name}",
+        xaxis_title="Month",
+        yaxis_title="Predicted Units",
+        hovermode="x unified"
+    )
+    
+    st.plotly_chart(fig, use_container_width=True)
+    st.caption(f"Model: '{forecast_data['model_version']}'")
+else:
+    st.warning("No forecast data available for this machine.")
