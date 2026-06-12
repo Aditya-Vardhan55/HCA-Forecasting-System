@@ -59,3 +59,41 @@ else:
             col3.metric("Recommend Restock", r["restock_qty"])
             
 st.divider()
+
+# ─────── Sales Performance ────────────────────────────────
+
+st.subheader("📊 Sales Performance")
+
+machines = inventory["machines"]
+
+import pandas as pd
+import plotly.express as px
+
+df = pd.DataFrame(machines)
+
+col1, col2 = st.columns(2)
+
+with col1:
+    fig = px.bar(
+        df.head(10),
+        x="total_sold",
+        y="name",
+        orientation="h",
+        title="Top 10 Machines by Units Sold",
+        color="velocity",
+        color_discrete_map={"high": "#2ecc71", "medium": "#f39c12", "low": "#e74c3c"},
+        labels={"total_sold": "Units Sold", "name": "Machine"}
+    )
+    fig.update_layout(yaxis={"categoryorder": "total ascending"})
+    st.plotly_chart(fig, use_container_width=True)
+    
+with col2:
+    fig2 = px.pie(
+        df,
+        names="category",
+        values="total_sold",
+        title="Sales by Category"
+    )
+    st.plotly_chart(fig2, use_container_width=True)
+
+st.divider()
