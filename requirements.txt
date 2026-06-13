@@ -14,3 +14,4 @@ pytest
 streamlit
 plotly
 requests
+groq
