@@ -41,6 +41,17 @@ col4.metric("Urgent Restocks", restock["urgent_count"], delta=None)
 
 st.divider()
 
+# ─────── LLM Summary ────────────────────────────────
+
+from app.services.llm_service import get_inventory_summary as get_llm_summary
+
+with st.spinner("Generating inventory summary..."):
+    llm_summary = get_llm_summary(inventory, restock)
+
+st.info(f"🤖 **Daily Summary:** {llm_summary}")
+st.divider()
+
+
 # ─────── Inventory Alerts ──────────────────────────
 
 st.subheader("🚨 INVENTORY ALERTS")
