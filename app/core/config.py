@@ -10,6 +10,10 @@ class Settings(BaseSettings):
     MODELS_DIR: str = "./models"
     DATA_DIR: str = "./data"
     
+    GROQ_API_KEY: str = ""
+    GROQ_MODEL: str = "llama-3.1-8b-instant"
+    LLM_CACHE_TTL_HOURS: int = 24
+    
     DEFAULT_FORECAST_MONTHS: int = 3
     LOW_STOCK_THRESHOLD: int = 3
     URGENT_STOCK_THRESHOLD: int = 1
