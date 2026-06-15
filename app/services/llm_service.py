@@ -7,19 +7,31 @@ Next iteration: persist cache to DB for restart survival.
 
 from datetime import datetime
 from groq import Groq
+from sqlalchemy.orm import Session
 from app.core.config import settings
+from app.core.database import SessionLocal, LLMCache
 
 # ─────── In-memory cache ────────────────────────────
-_cache: dict = {
-    "summary": None,
-    "generated": None,
-}
+CACHE_KEY = "inventory_summary"
 
-def _cache_is_valid() -> bool:
-    if not _cache["summary"] or not _cache["generated"]:
-        return False
-    hours_elapsed = (datetime.utcnow() - _cache["generated"]).total_seconds() / 3600
-    return hours_elapsed < settings.LLM_CACHE_TTL_HOURS
+def _get_cached(db: Session) -> str | None:
+    row = db.query(LLMCache).filter(LLMCache.cache_key == CACHE_KEY).first()
+    if not row:
+        return None
+    hours_elapsed = (datetime.utcnow() - row.created_at).total_seconds() / 3600
+    if hours_elapsed >= settings.LLM_CACHE_TTL_HOURS:
+        return None
+    return row.summary
+
+def _save_cache(db: Session, summary: str):
+    row = db.query(LLMCache).filter(LLMCache.cache_key == CACHE_KEY).first()
+    if row:
+        row.summary     = summary
+        row.created_at  = datetime.utcnow()
+    else:
+        row = LLMCache(cache_key=CACHE_KEY, summary=summary)
+        db.add(row)
+    db.commit()
 
 def _build_prompt(inventory: dict, restock: dict) -> str:
     top_3 = inventory["machines"][:3]
@@ -44,13 +56,15 @@ Be direct and actionable. No bullet points - flowing paragraph only.
 """.strip()
 
 def get_inventory_summary(inventory: dict, restock: dict) -> str:
-    if _cache_is_valid():
-        return _cache["summary"]
-    
-    if not settings.GROQ_API_KEY:
-        return "LLM summary unavailable - GROQ_API_KEY not configured."
-    
+    db = SessionLocal()
     try:
+        cached = _get_cached(db)
+        if cached:
+            return cached
+        
+        if not settings.GROQ_API_KEY:
+            return "LLM summary unavailable - GROQ_API_KEY not configured."
+    
         client = Groq(api_key=settings.GROQ_API_KEY)
         prompt = _build_prompt(inventory, restock)
         
@@ -64,10 +78,10 @@ def get_inventory_summary(inventory: dict, restock: dict) -> str:
         summary = response.choices[0].message.content.strip()
         
         # store in cache
-        _cache["summary"] = summary
-        _cache["generated"] = datetime.utcnow()
-        
+        _save_cache(db, summary)
         return summary
     
     except Exception as e:
         return f"Summary generation failed: {str(e)}"
+    finally:
+        db.close()
