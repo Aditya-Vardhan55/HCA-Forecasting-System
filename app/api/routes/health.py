@@ -22,5 +22,6 @@ def health_check(db: Session = Depends(get_db)):
     return HealthResponse(
         status="ok",
         version=settings.APP_VERSION,
+        db_connected=db_ok,
         models_loaded=models_loaded,
     )

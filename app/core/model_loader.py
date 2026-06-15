@@ -48,8 +48,8 @@ def predict_with_model(model, features: list) -> tuple[float, float, float]:
     X = np.array(features).reshape(1, -1)
     result = model.predict(X)
     
-    if hasattr(result, "__len__") and len(result[0]) == 3:
-        return float(result[0][0]), float(result[0][1]), float(result[0][2])
+    # if hasattr(result, "__len__") and len(result[0]) == 3:
+    #     return float(result[0][0]), float(result[0][1]), float(result[0][2])
     
     predicted = float(result[0])
     margin = predicted * 0.25

@@ -52,6 +52,10 @@ def _statistical_forecast(monthly_sales: list[dict], months_ahead: int) -> list[
         
     return results
 
+
+CATEGORIES  = ["Sewing", "Cutting", "Finishing", "Automation", "Embroidery", "Mid-Process", "Spares"]
+BRANDS      = ["JUITA", "DUKE", "HIKARI", "VIOS"]
+
 def get_forecast(db: Session, machine_id: str, months: int = 3) -> dict:
     machine = db.query(Machine).filter(Machine.id == machine_id).first()
     if not machine:
@@ -70,6 +74,8 @@ def get_forecast(db: Session, machine_id: str, months: int = 3) -> dict:
             from dateutil.relativedelta import relativedelta
             future = current + relativedelta(months=i)
             features = [future.month, (future.month - 1) // 3 + 1,
+                        CATEGORIES.index(machine.category),
+                        BRANDS.index(machine.brand),
                         monthly_sales[-1]["qty"],
                         sum(r["qty"] for r in monthly_sales[-3:]) / 3,
                         sum(r["qty"] for r in monthly_sales[-6:]) / len(monthly_sales[-6:])]
