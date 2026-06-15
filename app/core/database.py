@@ -55,6 +55,13 @@ class Prediction(Base):
 
     machine = relationship("Machine", back_populates="predictions")
 
+class LLMCache(Base):
+    __tablename__ = "llm_cache"
+    
+    id          = Column(Integer, primary_key=True, autoincrement=True)
+    cache_key   = Column(String, unique=True, nullable=False)
+    summary     = Column(String, nullable=False)
+    created_at  = Column(DateTime, default=datetime.utcnow)
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
