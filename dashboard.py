@@ -1,18 +1,93 @@
 import streamlit as st
 import requests
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
+import joblib
+import numpy as np
 
-API_BASE = "http://localhost:8000/api"
+# ───── Page Config ──────────────────────────────
 
 st.set_page_config(
     page_title="HCA Dashboard",
-    page_icon="🏭",
-    layout="wide"
+    page_icon="assets/hca_logo.png",
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
 
-st.title("🏭 Hari Chand Anand & Co.")
-st.caption("Inventory Forecasting & Management System")
+# ──── Brand Colors ──────────────────────────────
 
-# Fetch Data
+HCA_CRIMSON = "#8B1A1A"
+HCA_LIGHT   = "#F5F0F0"
+HCA_DARK    = "#1A1A1A"
+
+# ────── Custom CSS ──────────────────────────────
+
+st.markdown(f"""
+<style>
+    /* Sidebar */
+    [data-testid="stSidebar"] {{
+        background-color: {HCA_CRIMSON}
+    }}
+    [data-testid="stSidebar"] * {{
+        color: white !important;
+    }}
+    [data-testid="stSidebar"] .stRadio label {{
+        color: white !important;
+        font-size: 16px;
+    }}
+    
+    /* Metric cards */
+    [data-testid="metric-container"] {{
+        background-color: {HCA_LIGHT};
+        border-left: 4px solid {HCA_CRIMSON};
+        border-radius: 8px;
+        padding: 12px;
+    }}
+    
+    /* Headers */
+    h1, h2, h3 {{
+        color: {HCA_DARK};
+    }}
+    
+    /* Footer */
+    .footer {{
+        text-align: center;
+        color: #888888;
+        font-size: 12px;
+        padding: 20px;
+        border-top: 1px solid #EEEEEE;
+        margin-top:40px;
+    }}
+    
+    /* Info Box */
+    .stAlert {{
+        border-left: 4px solid {HCA_CRIMSON} !important;
+    }}
+</style>
+""", unsafe_allow_html=True)
+
+API_BASE = "http://localhost:8000/api"
+
+# ────── Sidebar ──────────────────────────────
+
+with st.sidebar:
+    st.image("assets/hca_logo.png", width=200)
+    st.markdown("---")
+    st.markdown("### Navigation")
+    page = st.radio("", [
+        "📊 Overview",
+        "🚨 Alerts",
+        "📈 Sales Performance",
+        "🔮 Demand Forecast",
+        "⭐ Feature Importance",
+    ])
+    st.markdown("---")
+    st.caption("Forecasting & Inventory System")
+    st.caption("Powered by HCA x AI")
+
+
+# ───── Fetch Data ────────────────────────────
 
 @st.cache_data(ttl=300)     # Cache for 5 min
 def fetch_inventory():
@@ -29,132 +104,186 @@ def fetch_forecast(machine_id, months=3):
 
 # Top Metrics
 
-inventory = fetch_inventory()
-restock = fetch_restock()
+inventory   = fetch_inventory()
+restock     = fetch_restock()
+machines    = inventory["machines"]
+df          = pd.DataFrame(machines)
 
-col1, col2, col3, col4 = st.columns(4)
+# ─────── Pages ────────────────────────────
 
-col1.metric("Total Machines", inventory["total_machines"])
-col2.metric("Total Units Sold", inventory["total_units_sold"])
-col3.metric("Total Revenue", f"₹{inventory['total_revenue']:,.0f}")
-col4.metric("Urgent Restocks", restock["urgent_count"], delta=None)
+if page == "📊 Overview":
+    st.title("📊 Overview")
+    from app.services.llm_service import get_inventory_summary as get_llm_summary
+    with st.spinner("Loading AI summary..."):
+        llm_summary = get_llm_summary(inventory, restock)
+    st.info(f"🤖 **Daily Intelligence:** {llm_summary}")
+    
+    st.markdown("---")
+    col1, col2, col3, col4 = st.columns(4)
 
-st.divider()
+    col1.metric("Total Machines", inventory["total_machines"])
+    col2.metric("Total Units Sold", inventory["total_units_sold"])
+    col3.metric("Total Revenue", f"₹{inventory['total_revenue']:,.0f}")
+    col4.metric("Urgent Restocks", restock["urgent_count"])
+    
+    
+elif page == "🚨 Alerts":
+    st.title("🚨 INVENTORY ALERTS")
 
-# ─────── LLM Summary ────────────────────────────────
+    recommendations = restock["recommendations"]
+    if not recommendations:
+        st.success("✅ All machines are sufficiently stocked.")
+    else:
+        urgent = [r for r in recommendations if r["priority"] == "urgent"]
+        normal = [r for r in recommendations if r["priority"] == "normal"]
+        low    = [r for r in recommendations if r["priority"] == "low"]
+        
+        for section, items, emoji in [
+            ("Urgent", urgent, "🔴"),
+            ("Normal", normal, "🟡"),
+            ("Low", low, "🟢")
+        ]:
+            if items:
+                st.subheader(f"{emoji} {section} Priority")
+                for r in items:
+                    with st.expander(f"{r['machine_name']} - Stock: {r['current_stock']} | Restock: {r['restock_qty']} units"):
+                        col1, col2, col3 = st.columns(3)
+                        col1.metric("Current Stock",        r["current_stock"])
+                        col2.metric("Predicted Next Month", r["predicted_demand_next_month"])
+                        col3.metric("Recommend Restock",    r["restock_qty"])
+                        st.caption(f"Category: {r['category']} | Brand: {r['brand']}")
+        
+        
+elif page == "📈 Sales Performance":
+    st.title("📈 Sales Performance")
 
-from app.services.llm_service import get_inventory_summary as get_llm_summary
+    col1, col2 = st.columns(2)
 
-with st.spinner("Generating inventory summary..."):
-    llm_summary = get_llm_summary(inventory, restock)
-
-st.info(f"🤖 **Daily Summary:** {llm_summary}")
-st.divider()
-
-
-# ─────── Inventory Alerts ──────────────────────────
-
-st.subheader("🚨 INVENTORY ALERTS")
-
-recommendations = restock["recommendations"]
-
-if not recommendations:
-    st.success("All machines are sufficiently stocked.")
-else:
-    for r in recommendations:
-        color = "🔴" if r["priority"] == "urgent" else "🟡" if r["priority"] == "normal" else "🟢"
-        with st.expander(f"{color} {r['machine_name']} - {r['priority'].upper()} | Stock: {r['current_stock']} | Restock: {r['restock_qty']} units"):
-            col1, col2, col3 = st.columns(3)
-            col1.metric("Current Stock", r["current_stock"])
-            col2.metric("Predicted Next Month", r["predicted_demand_next_month"])
-            col3.metric("Recommend Restock", r["restock_qty"])
-            
-st.divider()
-
-# ─────── Sales Performance ────────────────────────────────
-
-st.subheader("📊 Sales Performance")
-
-machines = inventory["machines"]
-
-import pandas as pd
-import plotly.express as px
-
-df = pd.DataFrame(machines)
-
-col1, col2 = st.columns(2)
-
-with col1:
-    fig = px.bar(
-        df.head(10),
-        x="total_sold",
-        y="name",
-        orientation="h",
-        title="Top 10 Machines by Units Sold",
-        color="velocity",
-        color_discrete_map={"high": "#2ecc71", "medium": "#f39c12", "low": "#e74c3c"},
-        labels={"total_sold": "Units Sold", "name": "Machine"}
+    with col1:
+        fig = px.bar(
+            df.head(10),
+            x="total_sold",
+            y="name",
+            orientation="h",
+            title="Top 10 Machines by Units Sold",
+            color="velocity",
+            color_discrete_map={
+                "high": HCA_CRIMSON,
+                "medium": "#C97B7B",
+                "low": "#E8C4C4"
+                },
+            labels={"total_sold": "Units Sold", "name": "Machine"}
+        )
+        fig.update_layout(yaxis={"categoryorder": "total ascending"})
+        st.plotly_chart(fig, use_container_width=True)
+        
+    with col2:
+        fig2 = px.pie(
+            df,
+            names="category",
+            values="total_sold",
+            title="Sales by Category",
+            color_discrete_sequence=px.colors.sequential.Reds_r
+        )
+        st.plotly_chart(fig2, use_container_width=True)
+        
+    st.markdown("---")
+    
+    fig3 = px.bar(
+        df, x="brand", y="revenue_inr",
+        title="Revenue by Brand",
+        color="brand",
+        color_discrete_sequence=[HCA_CRIMSON, "#C97B7B", "#8B4444", "#E8C4C4"],
+        labels={"revenue_inr": "Revenue (₹)", "brand": "Brand"}
     )
-    fig.update_layout(yaxis={"categoryorder": "total ascending"})
-    st.plotly_chart(fig, use_container_width=True)
-    
-with col2:
-    fig2 = px.pie(
-        df,
-        names="category",
-        values="total_sold",
-        title="Sales by Category"
-    )
-    st.plotly_chart(fig2, use_container_width=True)
+    st.plotly_chart(fig3, use_container_width=True)
 
-st.divider()
 
-# ─── Demand Forecast ─────────────────────────
+elif page == "🔮 Demand Forecast":
+    st.title("🔮 Demand Forecast")
+    
+    machine_options = {m["name"]: m["machine_id"] for m in machines}
+    selected_name   = st.selectbox("Select a machine", list(machine_options.keys()))
+    selected_id     = machine_options[selected_name]
+    months_ahead    = st.slider("Forecast horizon (months)", 1, 12, 3)
 
-st.subheader("📈 Demand Forecast")
+    forecast_data = fetch_forecast(selected_id, months_ahead)
 
-machine_options = {m["name"]: m["machine_id"] for m in machines}
-selected_name   = st.selectbox("Select a machine", list(machine_options.keys()))
-selected_id     = machine_options[selected_name]
-months_ahead    = st.slider("Forecast horizon (months)", min_value=1, max_value=12, value=3)
+    if forecast_data and forecast_data["forecast"]:
+        
+        months_list = [f["month"]          for f in forecast_data["forecast"]]
+        pred    = [f["predicted_units"] for f in forecast_data["forecast"]]
+        lower   = [f["lower"]           for f in forecast_data["forecast"]]
+        upper   = [f["upper"]           for f in forecast_data["forecast"]]
+        
+        fig = go.Figure()
+        
+        fig.add_trace(go.Scatter(
+            x=months_list + months_list[::-1],
+            y=upper + lower[::-1],
+            fill="toself",
+            fillcolor="rgba(139, 26, 26, 0.15)",
+            line=dict(color="rgba(255,255,255,0)"),
+            name="Confidence Interval"
+        ))
+        
+        fig.add_trace(go.Scatter(
+            x=months_list, y=pred,
+            mode="lines+markers",
+            name="Predicted Units",
+            line=dict(color=HCA_CRIMSON, width=3),
+            marker=dict(size=8)
+        ))
+        
+        fig.update_layout(
+            title=f"Forecast - {selected_name}",
+            xaxis_title="Month",
+            yaxis_title="Predicted Units",
+            hovermode="x unified",
+            plot_bgcolor="white",
+            # paper_bgcolor="white"
+        )
+        
+        st.plotly_chart(fig, use_container_width=True)
+        st.caption(f"Model: '{forecast_data['model_version']}'")
+        
 
-forecast_data = fetch_forecast(selected_id, months_ahead)
+elif page == "⭐ Feature Importance":
+    st.title("⭐ Feature Importance")
+    st.markdown("Which factors most influence sales predictions in our Random Forest model.")
+    
+    try:
+        model = joblib.load("models/hca_forecast_model.pkl")
+        features = ["Month", "Quarter", "Category", "Brand", "Last Month Sales", "3-Month Avg", "6-Month Avg"]
+        importance = model.feature_importances_
+        
+        fig = px.bar(
+            x=importance,
+            y=features,
+            orientation="h",
+            title="Feature Importance - Random Forest",
+            labels={"x": "Importance Score", "y": "Feature"},
+            color=importance,
+            color_continuous_scale=["#E8C4C4", HCA_CRIMSON]
+        )
+        fig.update_layout(yaxis={"categoryorder": "total ascending"}, coloraxis_showscale=False)
+        st.plotly_chart(fig, use_container_width=True)
+        
+        st.markdown("---")
+        st.subheader("What this means")
+        top_feature = features[np.argmax(importance)]
+        st.write(f"**{top_feature}** is the strongest predictor of sales demand for HCA's machines.")
+        st.write("Higher importance = the model relies on this feature more when making predictions.")
+        
+    except Exception as e:
+        st.error(f"Model not found. Run 'python train_model.py' first. ({e})")
+        
+    
+# ───── Footer ────────────────────
 
-if forecast_data and forecast_data["forecast"]:
-    import plotly.graph_objects as go
-    
-    months  = [f["month"]          for f in forecast_data["forecast"]]
-    pred    = [f["predicted_units"] for f in forecast_data["forecast"]]
-    lower   = [f["lower"]           for f in forecast_data["forecast"]]
-    upper   = [f["upper"]           for f in forecast_data["forecast"]]
-    
-    fig = go.Figure()
-    
-    fig.add_trace(go.Scatter(
-        x=months + months[::-1],
-        y=upper + lower[::-1],
-        fill="toself",
-        fillcolor="rgba(46, 117, 182, 0.15)",
-        line=dict(color="rgba(255,255,255,0)"),
-        name="Confidence Interval"
-    ))
-    
-    fig.add_trace(go.Scatter(
-        x=months, y=pred,
-        mode="lines+markers",
-        name="Predicted Units",
-        line=dict(color="#2E75B6", width=3),
-        marker=dict(size=8)
-    ))
-    
-    fig.update_layout(
-        title=f"Forecast - {selected_name}",
-        xaxis_title="Month",
-        yaxis_title="Predicted Units",
-        hovermode="x unified"
-    )
-    
-    st.plotly_chart(fig, use_container_width=True)
-    st.caption(f"Model: '{forecast_data['model_version']}'")
-else:
-    st.warning("No forecast data available for this machine.")
+st.markdown(f"""
+<div class="footer">
+    © 1910 - 2025 Hari Chand Anand & Co. All Rights Reserved. <br>
+    Forecasting & Inventory Management System - Built for internal use only.
+</div>
+""", unsafe_allow_html=True)
