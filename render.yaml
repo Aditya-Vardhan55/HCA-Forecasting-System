@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: hca-backend
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
+    healthCheckPath: /api/health
+
+  - type: web
+    name: hca-frontend
+    runtime: docker
+    dockerfilePath: ./Dockerfile.frontend
+    envVars:
+      - key: API_BASE
+        sync: false

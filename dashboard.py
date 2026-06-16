@@ -5,6 +5,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import joblib
 import numpy as np
+import os
 
 # ───── Page Config ──────────────────────────────
 
@@ -67,7 +68,7 @@ st.markdown(f"""
 </style>
 """, unsafe_allow_html=True)
 
-API_BASE = "http://localhost:8000/api"
+API_BASE = os.getenv("API_BASE", "http://localhost:8000/api")
 
 # ────── Sidebar ──────────────────────────────
 
