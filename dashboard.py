@@ -283,7 +283,7 @@ elif page == "⭐ Feature Importance":
 
 st.markdown(f"""
 <div class="footer">
-    © 1910 - 2025 Hari Chand Anand & Co. All Rights Reserved. <br>
+    © 1910 - 2026 Hari Chand Anand & Co. All Rights Reserved. <br>
     Forecasting & Inventory Management System - Built for internal use only.
 </div>
 """, unsafe_allow_html=True)
