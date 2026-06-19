@@ -82,6 +82,7 @@ with st.sidebar:
         "📈 Sales Performance",
         "🔮 Demand Forecast",
         "⭐ Feature Importance",
+        "📥 Upload Data",
     ])
     st.markdown("---")
     st.caption("Forecasting & Inventory System")
@@ -279,6 +280,86 @@ elif page == "⭐ Feature Importance":
     except Exception as e:
         st.error(f"Model not found. Run 'python train_model.py' first. ({e})")
         
+elif page == "📥 Upload Data":
+    st.title("📥 Upload Real Sales Data")
+    
+    if "import_success_msg" in st.session_state:
+        st.success(st.session_state["import_success_msg"])
+        del st.session_state["import_success_msg"]
+    
+    from app.services.upload_service import (
+        read_uploaded_file, get_columns, suggest_mapping_basic,
+        check_required_mapping, validate_and_prepare, import_valid_rows,
+        REQUIRED_FIELDS, OPTIONAL_FIELDS
+    )
+    from app.core.database import SessionLocal
+    
+    uploaded_file = st.file_uploader("Upload CSV or Excel file", type=["csv", "xlsx", "xls"])
+    
+    if uploaded_file:
+        df = read_uploaded_file(uploaded_file.read(), uploaded_file.name)
+        st.success(f"File loaded - {len(df)} rows, {len(df.columns)} columns")
+        st.dataframe(df.head(5))
+        
+        mapping_mode = st.radio("How should we map your columns?", ["AI Auto-Map", "Manual Map"])
+        
+        columns = get_columns(df)
+        
+        if mapping_mode == "AI Auto-Map":
+            mapping = suggest_mapping_basic(columns)
+            st.write("Suggested mapping (edit if needed):")
+        else:
+            mapping = {field: None for field in REQUIRED_FIELDS + OPTIONAL_FIELDS}
+            st.write("Map each field manually:")
+            
+        final_mapping = {}
+        for field in REQUIRED_FIELDS + OPTIONAL_FIELDS:
+            options = ["-- None --"] + columns
+            default = mapping.get(field) if mapping.get(field) in columns else "-- None --"
+            choice = st.selectbox(
+                f"{field} {'(required)' if field in REQUIRED_FIELDS else '(optional)'}",
+                options,
+                index=options.index(default)
+            )
+            final_mapping[field] = None if choice == "-- None --" else choice
+            
+        if st.button("Validate & Preview"):
+            missing = check_required_mapping(final_mapping)
+            if missing:
+                st.error(f"Missing required mapping for: {', '.join(missing)}")
+            else:
+                db = SessionLocal()
+                result = validate_and_prepare(db, df, final_mapping)
+                db.close()
+                
+                st.session_state["upload_result"] = result
+                st.session_state["upload_mapping"] = final_mapping
+                
+        if "upload_result" in st.session_state:
+            result = st.session_state["upload_result"]
+            c1, c2, c3 = st.columns(3)
+            c1.metric("Total Rows", result["summary"]["total_rows"])
+            c2.metric("Valid Rows", result["summary"]["valid_count"])
+            c3.metric("Rejected Rows", result["summary"]["rejected_count"])
+            
+            if result["rejected_rows"]:
+                with st.expander(f"⚠️ {len(result['rejected_rows'])} rows rejected - view reasons"):
+                    st.dataframe(pd.DataFrame(result["rejected_rows"]))
+                    
+            if result["summary"]["valid_count"] > 0:
+                if st.button("✅ Import Valid Rows"):
+                    db = SessionLocal()
+                    count = import_valid_rows(db, result["valid_rows"])
+                    db.close()
+                    
+                    st.cache_data.clear()
+                    
+                    del st.session_state["upload_result"]
+                    del st.session_state["upload_mapping"]
+                    
+                    st.session_state["import_success_msg"] = f"Imported {count} rows successfully."
+                    st.rerun()
+            
     
 # ───── Footer ────────────────────
 
