@@ -76,7 +76,7 @@ with st.sidebar:
     st.image("assets/hca_logo.png", width=200)
     st.markdown("---")
     st.markdown("### Navigation")
-    page = st.radio("", [
+    page = st.radio("Select a Page", [
         "📊 Overview",
         "🚨 Alerts",
         "📈 Sales Performance",
