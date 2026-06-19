@@ -22,6 +22,50 @@ HCA_CRIMSON = "#8B1A1A"
 HCA_LIGHT   = "#F5F0F0"
 HCA_DARK    = "#1A1A1A"
 
+# ───── Mode Selection (first-time landing) ────────────────────────
+
+if "app_mode" not in st.session_state:
+    st.session_state["app_mode"] = None
+    
+if st.session_state["app_mode"] is None:
+        
+    st.image("assets/hca_logo.png", width=250)
+    st.title("Welcome to HCA Forecasting System")
+    st.markdown("Choose how you'd like to use this dashboard:")
+    
+    col1, col2 = st.columns(2)
+    
+    with col1:
+        st.subheader("📊 Demo Mode")
+        st.write("Explore the system with realistic synthetic sales data - fully working, great for testing and review.")
+        if st.button("Use Demo Mode", use_container_width=True):
+            st.session_state["app_mode"] = "demo"
+            st.rerun()
+            
+    with col2:
+        st.subheader("📁 Real Data Mode")
+        st.write("Upload your actual HCA sales data to get real forecasts and recommendations.")
+        if st.button("Use Real Data Mode", use_container_width=True):
+            st.session_state["app_mode"] = "real"
+            st.rerun()
+            
+    st.stop()       # Stops execution here - nothing below renders until a choice is made
+        
+# ────── Real Data Mode - show warning once ────────────────────────
+
+if st.session_state["app_mode"] == "real" and "real_mode_warned" not in st.session_state:
+    st.warning("""
+    ⚠️ **Before you upload real data:**
+    
+    - For the ML model to give reliable forecasts, we recommend at least **100+ sales records** across your machines.
+    - If you upload fewer rows, the system will still work - but it'll automatically use a **statistical fallback** instead of the trained ML model.
+    - You can always upload more data later and retrain - nothing is lost.
+    """)
+    if st.button("I understand, continue"):
+        st.session_state["real_mode_warned"] = True
+        st.rerun()
+    st.stop()
+
 # ────── Custom CSS ──────────────────────────────
 
 st.markdown(f"""
