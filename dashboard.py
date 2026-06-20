@@ -65,6 +65,18 @@ if st.session_state["app_mode"] == "real" and "real_mode_warned" not in st.sessi
         st.session_state["real_mode_warned"] = True
         st.rerun()
     st.stop()
+    
+# ────── Real Data Gate - redtrict navigation until data exists ────────────────────────
+    
+if st.session_state["app_mode"] == "real":
+    from app.core.database import SessionLocal, SaleRecord
+    db = SessionLocal()
+    real_data_count = db.query(SaleRecord).filter(SaleRecord.is_synthetic == False).count()
+    db.close()
+    st.session_state["has_real_data"] = real_data_count > 0
+else:
+    st.session_state["has_real_data"] = True        # Demo mode - always unlocked
+                
 
 # ────── Custom CSS ──────────────────────────────
 
@@ -120,14 +132,22 @@ with st.sidebar:
     st.image("assets/hca_logo.png", width=200)
     st.markdown("---")
     st.markdown("### Navigation")
-    page = st.radio("Select a Page", [
+    nav_options = [
         "📊 Overview",
         "🚨 Alerts",
         "📈 Sales Performance",
         "🔮 Demand Forecast",
         "⭐ Feature Importance",
         "📥 Upload Data",
-    ])
+    ]
+    
+    if not st.session_state["has_real_data"]:
+        st.warning("🔒 Upload data to unlock all features")
+        page = "📥 Upload Data"     # Force this page
+        st.radio("", nav_options, index=nav_options.index("📥 Upload Data"), disabled=True)
+    else:
+        page = st.radio("", nav_options)
+        
     st.markdown("---")
     st.caption("Forecasting & Inventory System")
     st.caption("Powered by HCA x AI")
@@ -159,6 +179,7 @@ df          = pd.DataFrame(machines)
 
 if page == "📊 Overview":
     st.title("📊 Overview")
+    
     from app.services.llm_service import get_inventory_summary as get_llm_summary
     with st.spinner("Loading AI summary..."):
         llm_summary = get_llm_summary(inventory, restock)
@@ -340,6 +361,18 @@ elif page == "📥 Upload Data":
     
     uploaded_file = st.file_uploader("Upload CSV or Excel file", type=["csv", "xlsx", "xls"])
     
+    with st.expander("⚠️ Danger Zone - Clear Synthetic Data"):
+        st.warning("This permanently deletes all synthetic/demo sales data. Real uploaded data is NOT affected.")
+        confirm = st.checkbox("I understand this cannot be undone")
+        if confirm and st.button("🗑️ Clear Synthetic Data"):
+            db = SessionLocal()
+            from app.services.upload_service import clear_synthetic_data
+            deleted = clear_synthetic_data(db)
+            db.close()
+            st.cache_data.clear()
+            st.success(f"Deleted {deleted} synthetic rows.")
+            st.rerun()
+    
     if uploaded_file:
         df = read_uploaded_file(uploaded_file.read(), uploaded_file.name)
         st.success(f"File loaded - {len(df)} rows, {len(df.columns)} columns")
@@ -398,10 +431,26 @@ elif page == "📥 Upload Data":
                     
                     st.cache_data.clear()
                     
+                    st.session_state["has_real_data"] = True
+                    st.session_state["import_success_msg"] = f"✅ Data uploaded successfully, All systems online - {count} rows imported."
+                    
+                    
+                    if st.session_state["app_mode"] == "real":     # if real data exists after this import
+                        from app.core.database import SessionLocal, SaleRecord
+                        db = SessionLocal()
+                        current_real_count = db.query(SaleRecord).filter(SaleRecord.is_synthetic == False).count()
+                        db.close()
+                        
+                        if current_real_count > 0:
+                            st.info("""
+                        💡 **Recommendation:** For the most accurate forecasts, click **Clear Synthetic Data** 
+                        in the Danger Zone below. This removes demo data so the model and dashboard reflect
+                        only your real sales - giving you genuinely accurate predictions.
+                            """)
+                    
                     del st.session_state["upload_result"]
                     del st.session_state["upload_mapping"]
                     
-                    st.session_state["import_success_msg"] = f"Imported {count} rows successfully."
                     st.rerun()
             
     

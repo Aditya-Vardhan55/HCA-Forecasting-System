@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine, Column, Integer, String, Float, Date, DateTime, ForeignKey
+from sqlalchemy import create_engine, Column, Integer, String, Float, Date, DateTime, ForeignKey, Boolean
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, relationship
 from datetime import datetime
@@ -37,6 +37,7 @@ class SaleRecord(Base):
     quantity   = Column(Integer, nullable=False)
     sale_date  = Column(Date, nullable=False)
     region     = Column(String, nullable=True)
+    is_synthetic = Column(Boolean, default=True)
 
     machine = relationship("Machine", back_populates="sale_records")
 

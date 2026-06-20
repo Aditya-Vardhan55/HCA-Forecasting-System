@@ -104,6 +104,7 @@ def validate_and_prepare(
                 "quantity":     quantity,
                 "sale_date":    sale_date,
                 "region":       region,
+                "is_synthetic": False,
             })
             
         except Exception as e:
@@ -131,3 +132,9 @@ def import_valid_rows(db: Session, valid_rows: list[dict]) -> int:
     db.commit()
     return len(valid_rows)
         
+
+def clear_synthetic_data(db: Session) -> int:
+    """Remove only synthetic sale records. Real data stays untouched."""
+    deleted = db.query(SaleRecord).filter(SaleRecord.is_synthetic == True).delete()
+    db.commit()
+    return deleted
