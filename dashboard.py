@@ -362,7 +362,7 @@ elif page == "📥 Upload Data":
     uploaded_file = st.file_uploader("Upload CSV or Excel file", type=["csv", "xlsx", "xls"])
     
     with st.expander("⚠️ Danger Zone - Clear Synthetic Data"):
-        st.warning("This permanently deletes all synthetic/demo sales data. Real uploaded data is NOT affected.")
+        st.warning("This permanently deletes all synthetic/demo sales data. Real uploaded data is NOT affected. Recommended if you want to avoid modeling your system with synthetic data.")
         confirm = st.checkbox("I understand this cannot be undone")
         if confirm and st.button("🗑️ Clear Synthetic Data"):
             db = SessionLocal()
