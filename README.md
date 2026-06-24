@@ -56,9 +56,13 @@ source venv/bin/activate
 ```bash
 pip install -r requirements.txt
 ```
+or (for actual versions the system was running on)
+```bash
+pip install -r requirements-lock.txt
+```
 
 ### 4. Set up environment variables
-Create a `.env` file in the root:
+Create a `.env` file in the root and use `.env.example` as reference:
 ```env
 GROQ_API_KEY=your_groq_api_key_here
 ```
@@ -76,13 +80,13 @@ R²: 0.603
 Model saved to models/hca_forecast_model.pkl
 ```
 
-### 6. Start the backend
+### 6. Start the backend (on Terminal 1)
 ```bash
 uvicorn app.main:app --reload
 ```
 The database seeds automatically on first run with 3 years of synthetic HCA sales data.
 
-### 7. Start the dashboard
+### 7. Start the dashboard (on Terminal 2)
 Open a second terminal:
 ```bash
 streamlit run dashboard.py
