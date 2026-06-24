@@ -32,7 +32,7 @@ A production-grade forecasting and inventory management system for HCA — a gar
 ## Quickstart
 
 ### Prerequisites
-- Python 3.11+
+- Python 3.13+
 - Git
 
 ### 1. Clone the repo
